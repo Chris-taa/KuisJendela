@@ -20,6 +20,7 @@ const STATUS = {
   salah_manual: { label: 'Salah (kamu nilai)', cls: 'coral' },
   salah_otomatis: { label: 'Salah', cls: 'coral' },
 }
+const statusOf = (r) => (r.status === 'benar_manual' && !r.bisa_benar ? { label: 'Benar (bonus)', cls: 'mint' } : STATUS[r.status])
 
 const FILTERS = [
   ['perlu_dicek', 'Perlu dicek'],
@@ -242,6 +243,17 @@ export default function CekJawaban() {
                 <LevelBadge level={level} />
                 <span className="badge">{isBug ? 'Cari & perbaiki bug' : 'Isian'}</span>
                 {perlu > 0 && <span className="badge marker">{perlu} perlu dicek</span>}
+                {(() => {
+                  const belum = q.all.filter((r) => !r.status.startsWith('benar'))
+                  if (!belum.length) return null
+                  return (
+                    <button className="link push-right" disabled={busy} title="Untuk soal yang bermasalah: semua jawaban di soal ini dihitung benar"
+                      onClick={() => {
+                        if (confirm(`Hitung BENAR semua ${belum.length} jawaban yang belum benar di Soal ${q.position}? Bisa dibatalkan per jawaban nanti.`))
+                          grade(q.question_id, belum, true)
+                      }}>Benarkan semua di soal ini ({belum.length})</button>
+                  )
+                })()}
               </header>
 
               <div className={`review-body ${long && !openBody[q.question_id] ? 'clamp' : ''}`}>{text}</div>
@@ -286,10 +298,10 @@ export default function CekJawaban() {
               <div className="groups">
                 {q.groups.map((g) => {
                   const st = [...new Set(g.items.map((r) => r.status))]
-                  const one = st.length === 1 ? STATUS[st[0]] : null
+                  const one = st.length === 1 ? statusOf(g.items[0]) : null
                   const langkahOk = isBug && g.langkah === q.correct_langkah
                   const jenisOk = isBug && g.jenis === q.correct_jenis
-                  const locked = isBug && !(langkahOk && jenisOk)
+                  const wrongStep = isBug && !(langkahOk && jenisOk)
                   const anyManual = g.items.some((r) => r.manual_correct !== null)
                   const empty = !(g.text || '').trim()
                   const gid = `${q.question_id}:${g.key}`
@@ -308,15 +320,15 @@ export default function CekJawaban() {
                           <span className="muted">{g.items.length} siswa:</span>{' '}
                           {g.items.map((r) => r.nama).join(', ')}
                         </div>
-                        {locked && <p className="muted note">Langkah atau jenis bug salah, jadi jawaban ini tetap salah walau penjelasannya bagus.</p>}
+                        {wrongStep && <p className="muted note">Langkah atau jenis bug tidak cocok dengan kunci. Kalau mau tetap dihitung (misalnya sebagai bonus), klik Benar.</p>}
                       </div>
 
                       <div className="group-side">
                         {one ? <span className={`badge ${one.cls}`}>{one.label}</span> : <span className="badge">Campuran</span>}
                         <div className="group-actions">
-                          <button className="ok sm" disabled={busy || locked} title={locked ? 'Langkah atau jenis bug salah' : undefined}
+                          <button className="ok sm" disabled={busy}
                             onClick={() => grade(q.question_id, g.items, true)}>Benar{g.items.length > 1 ? ` (${g.items.length})` : ''}</button>
-                          <button className="ghost sm" disabled={busy || locked} onClick={() => grade(q.question_id, g.items, false)}>Salah</button>
+                          <button className="ghost sm" disabled={busy} onClick={() => grade(q.question_id, g.items, false)}>Salah</button>
                           {anyManual && <button className="link" disabled={busy} onClick={() => grade(q.question_id, g.items, null)}>Batalkan</button>}
                         </div>
                         {!isBug && !empty && !inKey && (
@@ -335,10 +347,10 @@ export default function CekJawaban() {
                           {g.items.map((r) => (
                             <div className="each-row" key={r.attempt_id}>
                               <span>{r.nama}{r.kelas ? <span className="muted"> ({r.kelas})</span> : null}</span>
-                              <span className={`badge ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
+                              <span className={`badge ${statusOf(r).cls}`}>{statusOf(r).label}</span>
                               <span className="group-actions">
-                                <button className="ok sm" disabled={busy || locked} onClick={() => grade(q.question_id, [r], true)}>Benar</button>
-                                <button className="ghost sm" disabled={busy || locked} onClick={() => grade(q.question_id, [r], false)}>Salah</button>
+                                <button className="ok sm" disabled={busy} onClick={() => grade(q.question_id, [r], true)}>Benar</button>
+                                <button className="ghost sm" disabled={busy} onClick={() => grade(q.question_id, [r], false)}>Salah</button>
                               </span>
                             </div>
                           ))}
