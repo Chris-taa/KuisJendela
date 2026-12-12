@@ -1272,3 +1272,159 @@ button.link:active {
     flex: 1;
   }
 }
+
+/* ---------- Pembahasan siswa ---------- */
+.done-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+}
+.small-note {
+  font-size: 0.78rem;
+  text-align: center;
+  max-width: 110px;
+}
+.review-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.review-summary > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.review-summary .stamp {
+  flex: none;
+}
+.sum-row {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.rv-item {
+  border-left: 6px solid var(--line);
+}
+.rv-item.rv-benar {
+  border-left-color: var(--mint);
+}
+.rv-item.rv-salah {
+  border-left-color: var(--coral);
+}
+.rv-item.rv-menunggu {
+  border-left-color: var(--marker);
+}
+.rv-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+}
+.rv-mark.mint {
+  background: var(--mint-soft);
+  color: var(--mint);
+}
+.rv-mark.coral {
+  background: var(--coral-soft);
+  color: var(--coral);
+}
+.rv-mark.marker {
+  background: var(--marker-soft);
+  color: #7a5a00;
+}
+.rv-empty {
+  color: var(--coral);
+  font-weight: 700;
+}
+.option.static {
+  cursor: default;
+  box-shadow: none;
+}
+.option.static:hover {
+  background: #fff;
+  border-color: var(--line);
+}
+.option.is-key,
+.option.is-key:hover {
+  background: var(--mint-soft);
+  border-color: #8fd8c5;
+}
+.option.is-key .letter {
+  background: var(--mint);
+  color: #fff;
+}
+.option.is-wrong,
+.option.is-wrong:hover {
+  background: var(--coral-soft);
+  border-color: #f4b4b6;
+}
+.option.is-wrong .letter {
+  background: var(--coral);
+  color: #fff;
+}
+.tag {
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 0.1rem 0.5rem;
+  border-radius: 99px;
+  background: #e6eafb;
+  color: var(--pen-dark);
+  white-space: nowrap;
+  font-family: "Nunito", sans-serif;
+}
+.tag.key {
+  background: var(--mint);
+  color: #fff;
+}
+.step.static {
+  cursor: default;
+  align-items: center;
+}
+.step.static:hover {
+  background: transparent;
+}
+.step.is-key,
+.step.is-key:hover {
+  background: var(--mint-soft);
+  box-shadow: inset 5px 0 0 var(--mint);
+}
+.step.is-wrong,
+.step.is-wrong:hover {
+  background: var(--coral-soft);
+  box-shadow: inset 5px 0 0 var(--coral);
+}
+.rv-pairs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.6rem;
+}
+.rv-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--line);
+  background: #fbfcff;
+}
+.rv-pair span {
+  font-size: 0.82rem;
+}
+.rv-pair strong {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.rv-pair.ok {
+  background: var(--mint-soft);
+  border-color: #8fd8c5;
+}
+.rv-pair.no {
+  background: var(--coral-soft);
+  border-color: #f4b4b6;
+}
+.tt tr.row-wrong td {
+  background: var(--coral-soft);
+}

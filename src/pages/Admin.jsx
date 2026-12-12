@@ -357,6 +357,17 @@ function Kuis() {
       .eq("id", q.id);
     loadQuizzes();
   };
+  const toggleReview = async (q) => {
+    const { error } = await supabase
+      .from("quizzes")
+      .update({ review_open: !q.review_open })
+      .eq("id", q.id);
+    if (error)
+      return alert(
+        "Jalankan dulu file supabase/migration_pembahasan.sql di SQL Editor.",
+      );
+    loadQuizzes();
+  };
 
   const addQ = async (e) => {
     e.preventDefault();
@@ -534,7 +545,10 @@ function Kuis() {
           <div>
             <strong>{q.title}</strong>{" "}
             <span className="badge">{q.batches?.name}</span>{" "}
-            {q.is_active && <span className="badge mint">Aktif</span>}
+            {q.is_active && <span className="badge mint">Aktif</span>}{" "}
+            {q.review_open && (
+              <span className="badge marker">Pembahasan dibuka</span>
+            )}
             <div className="muted">
               {q.duration_minutes} menit
               {q.max_tab_switch
@@ -545,6 +559,13 @@ function Kuis() {
           <div className="row">
             <button className="ghost" onClick={() => setSel(q.id)}>
               {sel === q.id ? "Sedang dikelola" : "Kelola soal"}
+            </button>
+            <button
+              className="ghost"
+              title="Siswa yang sudah selesai bisa melihat jawabannya dan kunci jawaban"
+              onClick={() => toggleReview(q)}
+            >
+              {q.review_open ? "Tutup pembahasan" : "Buka pembahasan"}
             </button>
             <button
               className={q.is_active ? "danger" : ""}
