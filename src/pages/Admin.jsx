@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase'
 import { truthRows, JENIS_BUG } from '../truthTable'
+import { Brand, Avatar, splitLevel, LevelBadge, TYPE_LABEL } from '../ui'
 
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randKey = () => 'LOGIKA-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => ALPHA[n % ALPHA.length]).join('')
@@ -9,10 +10,15 @@ export default function Admin({ profile }) {
   const [tab, setTab] = useState('nilai')
   return (
     <div className="wrap wide">
-      <div className="row between">
-        <h1>Admin: {profile.full_name}</h1>
-        <button className="ghost" onClick={() => supabase.auth.signOut()}>Keluar</button>
-      </div>
+      <header className="topbar">
+        <Brand />
+        <div className="who">
+          <span className="muted">{profile.full_name}</span>
+          <Avatar name={profile.full_name} />
+          <button className="ghost" onClick={() => supabase.auth.signOut()}>Keluar</button>
+        </div>
+      </header>
+      <h1>Ruang pengajar</h1>
       <div className="tabs">
         {[['nilai', 'Nilai'], ['batch', 'Batch'], ['kuis', 'Kuis & Soal'], ['isian', 'Cek Jawaban']].map(([k, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
@@ -30,11 +36,14 @@ function Nilai() {
   const [rows, setRows] = useState([])
   const [fb, setFb] = useState('')
   const [fk, setFk] = useState('')
+  const [fq, setFq] = useState('')
   useEffect(() => {
     supabase.from('hasil_kuis').select('*').order('started_at', { ascending: false }).then(({ data }) => setRows(data || []))
   }, [])
   const uniq = (k) => [...new Set(rows.map((r) => r[k]).filter(Boolean))].sort()
-  const shown = rows.filter((r) => (!fb || r.batch === fb) && (!fk || r.kelas === fk))
+  const shown = rows.filter((r) => (!fb || r.batch === fb) && (!fk || r.kelas === fk) && (!fq || r.kuis === fq))
+  const selesai = shown.filter((r) => r.finished_at && r.nilai !== null)
+  const rata = selesai.length ? Math.round(selesai.reduce((t, r) => t + +r.nilai, 0) / selesai.length) : '-'
 
   const exportCsv = () => {
     const head = ['batch', 'nama', 'kelas', 'kuis', 'nilai', 'pindah_tab', 'selesai']
@@ -48,25 +57,34 @@ function Nilai() {
 
   return (
     <div>
-      <div className="row" style={{ marginBottom: '1rem' }}>
-        <select style={{ width: 200 }} value={fb} onChange={(e) => setFb(e.target.value)}>
+      <div className="filters">
+        <select value={fb} onChange={(e) => setFb(e.target.value)} aria-label="Filter batch">
           <option value="">Semua batch</option>{uniq('batch').map((b) => <option key={b}>{b}</option>)}
         </select>
-        <select style={{ width: 160 }} value={fk} onChange={(e) => setFk(e.target.value)}>
+        <select value={fk} onChange={(e) => setFk(e.target.value)} aria-label="Filter kelas">
           <option value="">Semua kelas</option>{uniq('kelas').map((b) => <option key={b}>{b}</option>)}
+        </select>
+        <select value={fq} onChange={(e) => setFq(e.target.value)} aria-label="Filter kuis">
+          <option value="">Semua kuis</option>{uniq('kuis').map((b) => <option key={b}>{b}</option>)}
         </select>
         <button className="ghost" onClick={exportCsv}>Ekspor CSV</button>
       </div>
-      <div className="scroll">
+      <div className="stats">
+        <div className="stat"><b>{shown.length}</b><span>Pengerjaan</span></div>
+        <div className="stat"><b>{selesai.length}</b><span>Sudah dikumpulkan</span></div>
+        <div className="stat"><b>{rata}</b><span>Rata-rata nilai</span></div>
+        <div className="stat"><b>{shown.filter((r) => r.pindah_tab > 0).length}</b><span>Pernah pindah tab</span></div>
+      </div>
+      <div className="card table-card scroll">
         <table>
           <thead><tr><th>Batch</th><th>Nama</th><th>Kelas</th><th>Kuis</th><th>Nilai</th><th>Pindah tab</th><th>Status</th></tr></thead>
           <tbody>
             {shown.map((r, n) => (
               <tr key={n}>
                 <td>{r.batch}</td><td>{r.nama}</td><td>{r.kelas}</td><td>{r.kuis}</td>
-                <td>{r.finished_at ? r.nilai : '-'}</td>
-                <td style={{ color: r.pindah_tab > 0 ? 'var(--warn)' : undefined, fontWeight: r.pindah_tab > 0 ? 700 : 400 }}>{r.pindah_tab}x</td>
-                <td>{r.finished_at ? 'Selesai' : 'Belum dikumpulkan'}</td>
+                <td className="score">{r.finished_at ? r.nilai : '-'}</td>
+                <td>{r.pindah_tab > 0 ? <span className="badge coral">{r.pindah_tab}x</span> : <span className="muted">0</span>}</td>
+                <td>{r.finished_at ? <span className="badge mint">Selesai</span> : <span className="badge marker">Belum dikumpulkan</span>}</td>
               </tr>
             ))}
             {shown.length === 0 && <tr><td colSpan="7" className="muted">Belum ada data.</td></tr>}
@@ -99,9 +117,9 @@ function Batch() {
       </form>
       {list.map((b) => (
         <div className="card row between" key={b.id}>
-          <div><h3>{b.name}</h3>Kunci enrol: <strong style={{ fontFamily: 'monospace', fontSize: '1.1rem' }}>{b.enroll_key}</strong></div>
+          <div><h3>{b.name}</h3><span className="muted">Kunci enrol</span> <span className="key">{b.enroll_key}</span></div>
           <div className="row">
-            <span className="badge">{b.is_open ? 'Pendaftaran dibuka' : 'Ditutup'}</span>
+            <span className={`badge ${b.is_open ? 'mint' : ''}`}>{b.is_open ? 'Pendaftaran dibuka' : 'Ditutup'}</span>
             <button className="ghost" onClick={() => toggle(b)}>{b.is_open ? 'Tutup' : 'Buka'}</button>
           </div>
         </div>
@@ -220,9 +238,10 @@ function Kuis() {
       <h3>Daftar kuis</h3>
       {quizzes.map((q) => (
         <div className="card row between" key={q.id}>
-          <div><strong>{q.title}</strong> <span className="badge">{q.batches?.name}</span><div className="muted">{q.duration_minutes} menit</div></div>
+          <div><strong>{q.title}</strong> <span className="badge">{q.batches?.name}</span> {q.is_active && <span className="badge mint">Aktif</span>}
+            <div className="muted">{q.duration_minutes} menit{q.max_tab_switch ? `, maks pindah tab ${q.max_tab_switch}x` : ', pindah tab hanya dicatat'}</div></div>
           <div className="row">
-            <button className="ghost" onClick={() => setSel(q.id)}>Kelola soal</button>
+            <button className="ghost" onClick={() => setSel(q.id)}>{sel === q.id ? 'Sedang dikelola' : 'Kelola soal'}</button>
             <button className={q.is_active ? 'danger' : ''} onClick={() => toggleActive(q)}>{q.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
           </div>
         </div>
@@ -230,18 +249,22 @@ function Kuis() {
 
       {sel && (
         <div className="card stack">
-          <h3>Soal ({qs.length})</h3>
-          {qs.map((q, n) => (
-            <div className="row between" key={q.id}>
-              <span>{n + 1}. {(q.body || '').slice(0, 80)}{(q.body || '').length > 80 ? '…' : ''} {q.materi && <span className="badge">Materi {q.materi}</span>} <span className="badge">
-                {q.question_type === 'isian' ? 'Isian'
-                  : q.question_type === 'tabel_kebenaran' ? 'Tabel kebenaran'
-                  : q.question_type === 'cari_bug' ? 'Cari & perbaiki bug'
-                  : 'Pilihan ganda'}
-              </span></span>
-              <button className="ghost" onClick={() => delQ(q.id)}>Hapus</button>
-            </div>
-          ))}
+          <div className="row between"><h3 style={{ margin: 0 }}>{quizzes.find((x) => x.id === sel)?.title}</h3><span className="badge">{qs.length} soal</span></div>
+          <div>
+          {qs.map((q, n) => {
+            const { level, text } = splitLevel(q.body || '')
+            const one = text.replace(/\s+/g, ' ')
+            return (
+              <div className="qline" key={q.id}>
+                <span>{n + 1}. {one.slice(0, 90)}{one.length > 90 ? '…' : ''}{' '}
+                  <LevelBadge level={level} />{' '}
+                  {q.materi && <span className="badge">Materi {q.materi}</span>}{' '}
+                  <span className="badge">{TYPE_LABEL[q.question_type] || 'Pilihan ganda'}</span></span>
+                <button className="ghost" onClick={() => delQ(q.id)}>Hapus</button>
+              </div>
+            )
+          })}
+          </div>
           <form className="stack" onSubmit={addQ} style={{ borderTop: '1px solid var(--line)', paddingTop: '1rem' }}>
             <h3>Tambah soal</h3>
             <div className="row">
@@ -370,16 +393,16 @@ function CekIsian() {
 
   return (
     <div>
-      <p className="muted">Ini daftar jawaban (isian & cari-bug) yang tidak otomatis cocok dengan kunci. Periksa dan tandai benar/salah secara manual — nilai murid akan otomatis diperbarui.</p>
+      <p className="muted">Ini daftar jawaban (isian & cari-bug) yang tidak otomatis cocok dengan kunci. Periksa dan tandai benar/salah secara manual, lalu nilai murid akan otomatis diperbarui.</p>
       {rows.length === 0 && <p className="muted">Tidak ada jawaban yang perlu dicek saat ini.</p>}
       {rows.map((r, n) => (
         <div className="card stack" key={n}>
           <div><span className="badge">{r.batch}</span> <span className="badge">{r.kuis}</span>{' '}
-            <span className="badge">{r.tipe === 'cari_bug' ? 'Cari & perbaiki bug' : 'Isian'}</span> — <strong>{r.nama}</strong></div>
+            <span className="badge">{r.tipe === 'cari_bug' ? 'Cari & perbaiki bug' : 'Isian'}</span> <strong>{r.nama}</strong></div>
           <p className="muted" style={{ whiteSpace: 'pre-line' }}>{r.pertanyaan}</p>
 
           {r.tipe === 'cari_bug' ? (<>
-            <p>Jawaban murid — Langkah: <strong>{r.chosen_langkah ?? '-'}</strong>{' '}
+            <p>Jawaban murid. Langkah: <strong>{r.chosen_langkah ?? '-'}</strong>{' '}
               (kunci: {r.correct_langkah}), Jenis: <strong>{jenisLabel(r.chosen_jenis) || '-'}</strong>{' '}
               (kunci: {jenisLabel(r.correct_jenis)})</p>
             <p>Penjelasan perbaikan murid: <strong>{r.jawaban_teks || <em>(kosong)</em>}</strong></p>
@@ -390,8 +413,8 @@ function CekIsian() {
           </>)}
 
           <div className="row">
-            {r.manual_correct === true && <span className="badge" style={{ background: '#dcfce7', color: '#15803d' }}>Ditandai benar</span>}
-            {r.manual_correct === false && <span className="badge" style={{ background: '#fee2e2', color: '#b91c1c' }}>Ditandai salah</span>}
+            {r.manual_correct === true && <span className="badge mint">Ditandai benar</span>}
+            {r.manual_correct === false && <span className="badge coral">Ditandai salah</span>}
             <button onClick={() => grade(r, true)}>Tandai benar</button>
             <button className="ghost" onClick={() => grade(r, false)}>Tandai salah</button>
           </div>

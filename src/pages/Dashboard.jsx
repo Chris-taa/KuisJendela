@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../supabase'
+import { Brand, Avatar } from '../ui'
 
 export default function Dashboard({ profile }) {
-  const [quizzes, setQuizzes] = useState([])
+  const [quizzes, setQuizzes] = useState(null)
   const [attempts, setAttempts] = useState({})
   const [key, setKey] = useState('')
   const [msg, setMsg] = useState('')
@@ -21,40 +22,62 @@ export default function Dashboard({ profile }) {
     e.preventDefault()
     setMsg('')
     const { error } = await supabase.rpc('join_batch', { p_key: key })
-    if (error) return setMsg('Kunci salah atau batch sudah ditutup.')
+    if (error) return setMsg('Kunci salah atau batch sudah ditutup. Cek lagi ke pengajarmu.')
     setKey(''); setMsg('Berhasil masuk batch!'); load()
   }
 
+  const first = (profile.full_name || '').trim().split(/\s+/)[0] || 'Detektif'
+
   return (
     <div className="wrap">
-      <div className="row between">
-        <div><h1>Halo, {profile.full_name}</h1><span className="muted">Kelas {profile.class_name}</span></div>
-        <button className="ghost" onClick={() => supabase.auth.signOut()}>Keluar</button>
-      </div>
-
-      <form className="card row" onSubmit={join} style={{ marginTop: '1rem' }}>
-        <div style={{ flex: 1, minWidth: 200 }}>
-          <label>Kunci enrol batch</label>
-          <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="Dari kakak pengajar" required />
+      <header className="topbar">
+        <Brand />
+        <div className="who">
+          <Avatar name={profile.full_name} />
+          <button className="ghost" onClick={() => supabase.auth.signOut()}>Keluar</button>
         </div>
-        <button style={{ alignSelf: 'flex-end' }}>Masuk batch</button>
-      </form>
-      {msg && <p className={msg.startsWith('Berhasil') ? '' : 'err'}>{msg}</p>}
+      </header>
 
-      <h2>Kuis kamu</h2>
-      {quizzes.length === 0 && <p className="muted">Belum ada kuis. Masukkan kunci enrol dulu, atau tunggu kuis dibuka.</p>}
-      {quizzes.map((q) => {
+      <section className="hello" style={{ marginBottom: '1.25rem' }}>
+        <h1>Halo, {first}!</h1>
+        <p className="muted">{profile.full_name}{profile.class_name ? `, kelas ${profile.class_name}` : ''}</p>
+      </section>
+
+      <form className="card" onSubmit={join}>
+        <div className="join">
+          <div>
+            <label htmlFor="kunci">Punya kunci batch dari pengajar?</label>
+            <input id="kunci" value={key} onChange={(e) => setKey(e.target.value)} placeholder="mis. LOGIKA-AB12CD" autoCapitalize="characters" required />
+          </div>
+          <button>Gabung batch</button>
+        </div>
+        {msg && <p className={msg.startsWith('Berhasil') ? 'saved' : 'err'} style={{ margin: '.6rem 0 0' }} role="status">{msg}</p>}
+      </form>
+
+      <h2 style={{ marginTop: '1.75rem' }}>Misi kuis kamu</h2>
+      {quizzes === null && <p className="muted">Memuat…</p>}
+      {quizzes?.length === 0 && (
+        <div className="empty">
+          <strong>Belum ada kuis yang dibuka.</strong>
+          <p style={{ margin: '.3rem 0 0' }}>Masukkan kunci batch di atas, atau tunggu pengajarmu membuka kuis.</p>
+        </div>
+      )}
+      {quizzes?.map((q) => {
         const a = attempts[q.id]
+        const state = a?.finished_at ? 'done' : a ? 'going' : 'new'
         return (
-          <div className="card row between" key={q.id}>
+          <div className={`card quiz-item ${state}`} key={q.id}>
             <div>
-              <h3>{q.title}</h3>
-              <span className="badge">{q.batches?.name}</span>{' '}
-              <span className="muted">{q.duration_minutes} menit</span>
+              <h3 style={{ margin: 0 }}>{q.title}</h3>
+              <div className="quiz-meta">
+                {q.batches?.name && <span className="badge">{q.batches.name}</span>}
+                <span className="muted">{q.duration_minutes} menit</span>
+                {state === 'going' && <span className="badge marker">Sedang dikerjakan</span>}
+              </div>
             </div>
-            {a?.finished_at
-              ? <strong>Nilai: {a.score}</strong>
-              : <Link to={`/kuis/${q.id}`}><button>{a ? 'Lanjutkan' : 'Mulai'}</button></Link>}
+            {state === 'done'
+              ? <div className="stamp" aria-label={`Nilai ${a.score}`}><div><b>{Math.round(+a.score)}</b><small>nilai</small></div></div>
+              : <Link to={`/kuis/${q.id}`}><button>{state === 'going' ? 'Lanjutkan' : 'Mulai'}</button></Link>}
           </div>
         )
       })}
